@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elite Stream Dashboard</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { 
+            background-color: #0b0f19; 
+            color: #f3f4f6; 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
+            padding: 25px 15px; 
+            margin: 0; 
+            text-align: center; 
+        }
+        .container { max-width: 600px; margin: 0 auto; }
+        h2 { color: #38bdf8; margin-bottom: 25px; font-size: 24px; letter-spacing: 0.5px; }
+        .search-row { display: flex; gap: 8px; margin-bottom: 25px; }
+        input { 
+            flex: 1; 
+            padding: 14px; 
+            font-size: 16px; 
+            background-color: #1f2937; 
+            border: 1px solid #374151; 
+            border-radius: 8px; 
+            color: #fff; 
+            outline: none; 
+        }
+        input:focus { border-color: #0284c7; }
+        button { 
+            padding: 14px 22px; 
+            background-color: #0284c7; 
+            border: none; 
+            border-radius: 8px; 
+            color: #fff; 
+            font-size: 16px; 
+            font-weight: bold; 
+            cursor: pointer; 
+            transition: background 0.2s;
+        }
+        button:hover { background-color: #0369a1; }
+        .status { color: #9ca3af; font-style: italic; margin-top: 15px; display: none; }
+        
+        /* Selection List Styles */
+        .results-list { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; text-align: left; display: none; }
+        .result-item { 
+            display: flex; 
+            align-items: center; 
+            background-color: #111827; 
+            border: 1px solid #1f2937; 
+            border-radius: 10px; 
+            padding: 10px; 
+            cursor: pointer; 
+            transition: background 0.2s, transform 0.1s; 
+        }
+        .result-item:hover { background-color: #1f2937; transform: translateY(-2px); }
+        .result-poster { width: 50px; height: 75px; border-radius: 6px; margin-right: 15px; object-fit: cover; background: #1f2937; }
+        .result-info { flex: 1; }
+        .result-title { font-size: 16px; font-weight: bold; color: #fff; margin: 0 0 4px 0; }
+        .result-meta { font-size: 13px; color: #9ca3af; text-transform: capitalize; }
+
+        .card { 
+            background-color: #111827; 
+            border: 1px solid #1f2937; 
+            border-radius: 14px; 
+            padding: 20px; 
+            text-align: left; 
+            display: none; 
+            margin-top: 20px; 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4); 
+        }
+        .movie-title { font-size: 24px; margin: 0 0 8px 0; color: #fff; }
+        .rating { display: inline-block; background-color: #eab308; color: #111827; font-weight: bold; padding: 3px 8px; border-radius: 4px; font-size: 12px; margin-bottom: 15px; }
+        .poster { width: 130px; float: left; margin-right: 18px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
+        .plot { font-size: 14px; line-height: 1.5; color: #9ca3af; margin: 0 0 15px 0; }
+        
+        .metadata-grid { font-size: 13px; color: #d1d5db; clear: both; background: #1f2937; padding: 12px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #38bdf8; }
+        .metadata-grid div { margin-bottom: 6px; }
+        .metadata-grid div:last-child { margin-bottom: 0; }
+        .metadata-grid strong { color: #38bdf8; }
+
+        .selectors { display: none; gap: 10px; margin-bottom: 15px; }
+        select { padding: 10px; background-color: #1f2937; color: #fff; border: 1px solid #374151; border-radius: 6px; font-size: 14px; width: 50%; outline: none; }
+        
+        .control-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 15px; background: #161e2e; padding: 10px; border-radius: 8px; border: 1px solid #243048; justify-content: center; }
+        .control-btn { padding: 8px 12px; font-size: 12px; font-weight: 600; border: none; border-radius: 6px; color: #fff; cursor: pointer; display: flex; align-items: center; gap: 5px; }
+        .btn-server { background-color: #374151; transition: background 0.2s; }
+        .btn-server.active { background-color: #0ea5e9; }
+        .btn-refresh { background-color: #dc2626; width: 100%; justify-content: center; margin-top: 4px; }
+        
+        .ad-warning { display: none; background: #7f1d1d; color: #fecaca; font-size: 11px; text-align: center; padding: 6px; border-radius: 6px; margin-bottom: 10px; border: 1px solid #ef4444; }
+
+        .player-frame { position: relative; width: 100%; padding-top: 56.25%; background-color: #000; border-radius: 8px; overflow: hidden; border: 1px solid #1f2937; }
+        iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; z-index: 1; }
+        
+        .loader-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(11, 15, 25, 0.9); display: none; justify-content: center; align-items: center; z-index: 10; flex-direction: column; color: #38bdf8; font-size: 13px; font-weight: bold; letter-spacing: 1px; }
+        .spinner { width: 45px; height: 45px; border: 4px solid #1f2937; border-top: 4px solid #38bdf8; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 15px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>Elite Stream Dashboard</h2>
+    <div class="search-row">
+        <input type="text" id="movie-query" placeholder="Search Movie or TV Show..." onkeydown="if(event.key === 'Enter') runMobileSearch()">
+        <button onclick="runMobileSearch()">Search</button>
+    </div>
+    <div id="status-msg" class="status"></div>
+    
+    <div id="search-results" class="results-list"></div>
+    
+    <div id="result-card" class="card">
+        <img id="ui-poster" class="poster" src="" alt="Poster">
+        <h3 id="ui-title" class="movie-title">Title</h3>
+        <div id="ui-rating" class="rating">IMDb: -</div>
+        <p id="ui-plot" class="plot">Plot content...</p>
+        
+        <div class="metadata-grid">
+            <div><strong>Cast:</strong> <span id="ui-cast">-</span></div>
+            <div><strong>Director:</strong> <span id="ui-director">-</span></div>
+            <div><strong>Genre:</strong> <span id="ui-genre">-</span></div>
+            <div><strong>Released:</strong> <span id="ui-released">-</span></div>
+            <div><strong>Runtime:</strong> <span id="ui-runtime">-</span></div>
+        </div>
+        
+        <div id="ui-selectors" class="selectors">
+            <select id="season-picker"></select>
+            <select id="episode-picker"></select>
+        </div>
+
+        <div class="control-bar">
+            <button id="srv-1" class="control-btn btn-server active" onclick="switchServer(1)">No Ads Server</button>
+            <button id="srv-2" class="control-btn btn-server" onclick="switchServer(2)">Server 1</button>
+            <button id="srv-3" class="control-btn btn-server" onclick="switchServer(3)">Best Server (Multi Language)</button>
+            <button id="srv-4" class="control-btn btn-server" onclick="switchServer(4)">Server 2</button>
+            <button id="srv-5" class="control-btn btn-server" onclick="switchServer(5)">Best Server 2</button>
+            <button id="srv-6" class="control-btn btn-server" onclick="switchServer(6)">Server 3</button>
+            <button class="control-btn btn-refresh" onclick="refreshPlayer()">🔄 Reload Node</button>
+        </div>
+        
+        <div id="ad-warning" class="ad-warning">Notice: This relay may require an adblocker for an uninterrupted experience.</div>
+
+        <div class="player-frame">
+            <div id="player-loader" class="loader-overlay">
+                <div class="spinner"></div>
+                <div>CONNECTING TO NODE...</div>
+            </div>
+            <iframe id="ui-iframe" src="" allowfullscreen></iframe>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- API Configuration ---
+    const tmdbApiKey = "87aa3987ab1ceda87599ea8c3bc28925";
+    const apiKeys = ["f2bd4a19", "92a9aaa1", "da621718"];
+    let currentKeyIndex = 0;
+
+    let currentMovieData = null;
+    let activeServer = 1;
+
+    document.getElementById('ui-iframe').onload = function() {
+        document.getElementById('player-loader').style.display = 'none';
+    };
+
+    // Step 1: Direct Client-Side Search via TMDB API
+    async function runMobileSearch() {
+        const query = document.getElementById('movie-query').value.trim();
+        const status = document.getElementById('status-msg');
+        const resultsContainer = document.getElementById('search-results');
+        const card = document.getElementById('result-card');
+        
+        if (!query) return alert("Please enter a title");
+
+        status.style.display = "block";
+        status.innerText = "Searching global nodes...";
+        resultsContainer.style.display = "none";
+        card.style.display = "none";
+        resultsContainer.innerHTML = "";
+
+        try {
+            const tmdbSearchUrl = `https://api.themoviedb.org/3/search/multi?api_key=${tmdbApiKey}&query=${encodeURIComponent(query)}&language=en-US&page=1`;
+            const res = await fetch(tmdbSearchUrl);
+            const searchData = await res.json();
+
+            const results = (searchData.results || [])
+                .filter(item => item.media_type === 'movie' || item.media_type === 'tv')
+                .map(item => ({
+                    id: item.id,
+                    type: item.media_type,
+                    title: item.title || item.name,
+                    release: item.release_date || item.first_air_date || 'N/A',
+                    poster: item.poster_path ? `https://image.tmdb.org/t/p/w200${item.poster_path}` : "https://via.placeholder.com/150x220?text=No+Poster"
+                }));
+
+            if (!results || results.length === 0) {
+                status.innerText = "No structures matching that title were found.";
+                return;
+            }
+
+            status.style.display = "none";
+            resultsContainer.style.display = "flex";
+
+            results.forEach(item => {
+                const releaseYear = item.release ? item.release.split("-")[0] : "N/A";
+                const itemEl = document.createElement('div');
+                itemEl.className = 'result-item';
+                itemEl.onclick = function() { selectMedia(item.id, item.type); };
+                
+                itemEl.innerHTML = '<img class="result-poster" src="' + item.poster + '" alt="Poster">' +
+                    '<div class="result-info">' +
+                        '<div class="result-title">' + item.title + '</div>' +
+                        '<div class="result-meta">' + item.type + ' • ' + releaseYear + '</div>' +
+                    '</div>';
+                    
+                resultsContainer.appendChild(itemEl);
+            });
+
+        } catch (err) {
+            status.innerText = "Connection broken or verification credentials mismatched.";
+        }
+    }
+
+    // Step 2: Fetch Specific Movie/TV Specs directly from TMDB & OMDb APIs
+    async function selectMedia(tmdbIdParam, typeParam) {
+        const status = document.getElementById('status-msg');
+        const resultsContainer = document.getElementById('search-results');
+        const card = document.getElementById('result-card');
+
+        status.style.display = "block";
+        status.innerText = "Resolving terminal data payloads...";
+        resultsContainer.style.display = "none";
+
+        try {
+            const tmdbDetailUrl = `https://api.themoviedb.org/3/${typeParam}/${tmdbIdParam}?api_key=${tmdbApiKey}&append_to_response=external_ids,credits`;
+            const tmdbRes = await fetch(tmdbDetailUrl);
+            const tmdbData = await tmdbRes.json();
+
+            const imdbID = tmdbData.external_ids?.imdb_id || null;
+
+            // Base layout mapping directly from TMDB data
+            let responsePayload = {
+                title: tmdbData.title || tmdbData.name,
+                plot: tmdbData.overview || "No description available.",
+                poster: tmdbData.poster_path ? `https://image.tmdb.org/t/p/w300${tmdbData.poster_path}` : "https://via.placeholder.com/150x220?text=No+Poster",
+                rating: tmdbData.vote_average ? `TMDB: ${tmdbData.vote_average.toFixed(1)}` : "N/A",
+                imdbID: imdbID,
+                tmdbID: tmdbData.id,
+                type: typeParam,
+                cast: tmdbData.credits?.cast?.slice(0, 5).map(c => c.name).join(", ") || "N/A",
+                director: tmdbData.credits?.crew?.find(c => c.job === "Director")?.name || "N/A",
+                released: tmdbData.release_date || tmdbData.first_air_date || "N/A",
+                genre: tmdbData.genres?.map(g => g.name).join(", ") || "N/A",
+                runtime: tmdbData.runtime ? `${tmdbData.runtime} min` : "N/A",
+                totalSeasons: tmdbData.number_of_seasons || 1
+            };
+
+            // Enrich payload using OMDb key pool if an IMDb ID exists
+            if (imdbID) {
+                let attempts = 0;
+                while (attempts < apiKeys.length) {
+                    const apiKey = apiKeys[currentKeyIndex];
+                    const omdbUrl = `https://www.omdbapi.com/?apikey=${apiKey}&i=${imdbID}`;
+                    try {
+                        const omdbResponse = await fetch(omdbUrl);
+                        const omdbData = await omdbResponse.json();
+
+                        if (omdbData.Response === "True") {
+                            if (omdbData.imdbRating && omdbData.imdbRating !== "N/A") responsePayload.rating = `IMDb: ${omdbData.imdbRating}`;
+                            if (omdbData.Plot && omdbData.Plot !== "N/A") responsePayload.plot = omdbData.Plot;
+                            if (omdbData.Actors && omdbData.Actors !== "N/A") responsePayload.cast = omdbData.Actors;
+                            if (omdbData.Director && omdbData.Director !== "N/A") responsePayload.director = omdbData.Director;
+                            if (omdbData.Runtime && omdbData.Runtime !== "N/A") responsePayload.runtime = omdbData.Runtime;
+                            break;
+                        } else if (omdbData.Error && omdbData.Error.toLowerCase().includes("limit")) {
+                            currentKeyIndex = (currentKeyIndex + 1) % apiKeys.length;
+                            attempts++;
+                        } else {
+                            break;
+                        }
+                    } catch (e) { break; }
+                }
+            }
+
+            status.style.display = "none";
+            currentMovieData = responsePayload; 
+            
+            document.getElementById('ui-title').innerText = responsePayload.title;
+            document.getElementById('ui-plot').innerText = responsePayload.plot;
+            document.getElementById('ui-rating').innerText = responsePayload.rating;
+            document.getElementById('ui-cast').innerText = responsePayload.cast;
+            document.getElementById('ui-director').innerText = responsePayload.director;
+            document.getElementById('ui-genre').innerText = responsePayload.genre;
+            document.getElementById('ui-released').innerText = responsePayload.released;
+            document.getElementById('ui-runtime').innerText = responsePayload.runtime;
+            document.getElementById('ui-poster').src = responsePayload.poster;
+
+            const selectorContainer = document.getElementById('ui-selectors');
+
+            if (responsePayload.type === "movie") {
+                selectorContainer.style.display = "none";
+            } else {
+                selectorContainer.style.display = "flex";
+                const seasonSelect = document.getElementById('season-picker');
+                const episodeSelect = document.getElementById('episode-picker');
+
+                seasonSelect.innerHTML = "";
+                const totalSeasons = responsePayload.totalSeasons || 6;
+                for(let s = 1; s <= totalSeasons; s++) seasonSelect.innerHTML += "<option value='" + s + "'>Season " + s + "</option>";
+
+                episodeSelect.innerHTML = "";
+                for(let e = 1; e <= 30; e++) episodeSelect.innerHTML += "<option value='" + e + "'>Episode " + e + "</option>";
+
+                seasonSelect.onchange = buildIframeStreamLink;
+                episodeSelect.onchange = buildIframeStreamLink;
+            }
+
+            switchServer(1);
+            card.style.display = "block";
+
+        } catch (err) {
+            status.innerText = "Failed loading individual item stream references.";
+        }
+    }
+
+    function buildIframeStreamLink() {
+        if (!currentMovieData) return;
+        
+        const iframe = document.getElementById('ui-iframe');
+        const loader = document.getElementById('player-loader');
+        const warning = document.getElementById('ad-warning');
+        
+        loader.style.display = 'flex';
+        
+        const imdbId = currentMovieData.imdbID; 
+        const tmdbId = currentMovieData.tmdbID || imdbId; 
+        
+        const isMovie = currentMovieData.type === "movie";
+        const season = isMovie ? "" : document.getElementById('season-picker').value;
+        const episode = isMovie ? "" : document.getElementById('episode-picker').value;
+        
+        if (activeServer === 1) {
+            iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+            warning.style.display = 'none';
+        } else {
+            iframe.removeAttribute('sandbox');
+            warning.style.display = 'block';
+        }
+        
+        switch (activeServer) {
+            case 1: 
+                iframe.src = isMovie ? "https://anyembed.xyz/embed/imdb-movie-" + imdbId : "https://anyembed.xyz/embed/imdb-tv-" + imdbId + "-" + season + "-" + episode;
+                break;
+            case 2: 
+                iframe.src = isMovie ? "https://vsembed.ru/embed/movie/" + imdbId : "https://vsembed.ru/embed/tv/" + imdbId + "/" + season + "/" + episode;
+                break;
+            case 3: 
+                iframe.src = isMovie ? "https://peachify.top/embed/movie/" + imdbId : "https://peachify.top/embed/tv/" + imdbId + "/" + season + "/" + episode;
+                break;
+            case 4: 
+                iframe.src = isMovie ? "https://vidnest.fun/movie/" + imdbId : "https://vidnest.fun/tv/" + imdbId + "/" + season + "/" + episode;
+                break;
+            case 5: 
+                iframe.src = isMovie ? "https://player.videasy.net/movie/" + tmdbId : "https://player.videasy.net/tv/" + tmdbId + "/" + season + "/" + episode;
+                break;
+            case 6: 
+                iframe.src = isMovie ? "https://vidapi.xyz/embed/movie/" + imdbId : "https://vidapi.xyz/embed/tv/" + imdbId + "/" + season + "/" + episode;
+                break;
+        }
+    }
+
+    function switchServer(serverNum) {
+        activeServer = serverNum;
+        for (let i = 1; i <= 6; i++) {
+            document.getElementById('srv-' + i).classList.toggle('active', serverNum === i);
+        }
+        buildIframeStreamLink();
+    }
+
+    function refreshPlayer() {
+        const iframe = document.getElementById('ui-iframe');
+        const loader = document.getElementById('player-loader');
+        const savedSrc = iframe.src;
+        
+        loader.style.display = 'flex';
+        iframe.src = ""; 
+        setTimeout(() => { iframe.src = savedSrc; }, 100);
+    }
+</script>
+</body>
+</html>
